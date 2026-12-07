@@ -1,6 +1,3 @@
-# Vesper colors (matches Ghostty / starship)
-#   peach #ffc799  mint #99ffe4  red #ff8080  grey #a0a0a0  dim #505050
-
 set drawbox true
 set roundbox true
 set borderfmt "\033[38;2;80;80;80m"

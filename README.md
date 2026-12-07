@@ -5,28 +5,20 @@ Managed with [chezmoi](https://www.chezmoi.io/), guarded by [gitleaks](https://g
 
 ![rice](screenshots/rice.jpg)
 
-## What's in here
+## Tools & Configs
 
-|                | Tool                                                                                                            | Config                                                     |
-| -------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Window manager | [Rift](https://github.com/acsandmann/rift) — BSP tiling, virtual workspaces, 3-finger swipes                    | `.config/rift/config.toml`                                 |
-| Bar            | [SketchyBar](https://github.com/FelixKratz/SketchyBar) — workspaces + app icons, net/cpu graphs, battery, clock | `.config/sketchybar/`                                      |
-| Borders        | [JankyBorders](https://github.com/FelixKratz/JankyBorders)                                                      | `.config/borders/bordersrc`                                |
-| Terminal       | [Ghostty](https://ghostty.org) — Vesper, blur, Monaspace Neon                                                   | `Library/Application Support/com.mitchellh.ghostty/config` |
-| Shell          | [fish](https://fishshell.com) + [Starship](https://starship.rs) prompt                                          | `.config/fish/`, `.config/starship.toml`                   |
-| Multiplexer    | [Rex](https://www.superlogical.com/rex) — sessions, project layouts from the command palette                       | `.config/rex/`                                             |
-| Editor         | [Zed](https://zed.dev) — Vesper, vim mode, decluttered UI                                                       | `.config/zed/`                                             |
-| Files          | [lf](https://github.com/gokcehan/lf), [lsd](https://github.com/lsd-rs/lsd)                                      | `.config/lf/`, `.config/lsd/`                              |
-| Fetch          | [fastfetch](https://github.com/fastfetch-cli/fastfetch)                                                         | `.config/fastfetch/`                                       |
-| Packages       | Homebrew bundle                                                                                                 | `.Brewfile`                                                |
-| Wallpapers     |                                                                                                                 | `wallpapers/` (repo only, not applied)                     |
+|                | Tool                                                                       | Config                                   |
+| -------------- | -------------------------------------------------------------------------- | ---------------------------------------- |
+| Window manager | [Rift](https://github.com/acsandmann/rift)                                 | `.config/rift/config.toml`               |
+| Bar            | [SketchyBar](https://github.com/FelixKratz/SketchyBar)                     | `.config/sketchybar/`                    |
+| Borders        | [JankyBorders](https://github.com/FelixKratz/JankyBorders)                 | `.config/borders/bordersrc`              |
+| Terminal       | [Rex](https://www.superlogical.com/rex)                                    | `.config/rex/`                           |
+| Shell          | [fish](https://fishshell.com) + [Starship](https://starship.rs) prompt     | `.config/fish/`, `.config/starship.toml` |
+| Editor         | [Zed](https://zed.dev)                                                     | `.config/zed/`                           |
+| Files          | [lf](https://github.com/gokcehan/lf), [lsd](https://github.com/lsd-rs/lsd) | `.config/lf/`, `.config/lsd/`            |
+| Fetch          | [fastfetch](https://github.com/fastfetch-cli/fastfetch)                    | `.config/fastfetch/`                     |
 
-**Palette** — [Vesper](https://github.com/raunofreiberg/vesper):
-`#101010` background · `#ffffff` text · `#ffc799` peach · `#99ffe4` mint · `#ff8080` red · `#a0a0a0` grey · `#505050` dim
-
-**Font** — [Monaspace Neon](https://monaspace.githubnext.com) with texture healing and ligatures.
-
-## Keys
+## Hotkeys
 
 Window management is all `⌥` (Option). Caps Lock is a Raycast Hyper key for launching apps.
 
@@ -45,7 +37,7 @@ Window management is all `⌥` (Option). Caps Lock is a Raycast Hyper key for la
 | `⌥ Tab`                                         | last workspace                            |
 | `⌥⇧ ;` then `R` / `F` / `⌥⇧ HJKL` / `U` / `Esc` | balance / float / join / unjoin / reload  |
 
-## New machine
+## Setting up on new machine
 
 ```sh
 xcode-select --install
@@ -67,5 +59,8 @@ Then, once:
 
 ## Credits
 
-[Vesper](https://github.com/raunofreiberg/vesper) by Rauno Freiberg · [Rift](https://github.com/acsandmann/rift) by acsandmann · [SketchyBar](https://github.com/FelixKratz/SketchyBar), [JankyBorders](https://github.com/FelixKratz/JankyBorders) by Felix Kratz · [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font) · wallpapers belong to their original artists:
-[PPLX Digital Wallpapers: I](https://perplexity.supply/products/pplx-digital-wallpapers-i) & [wallhaven](https://wallhaven.cc).
+- [Vesper](https://github.com/raunofreiberg/vesper) by Rauno Freiberg
+- [Rift](https://github.com/acsandmann/rift) by acsandmann
+- [SketchyBar](https://github.com/FelixKratz/SketchyBar), [JankyBorders](https://github.com/FelixKratz/JankyBorders) by Felix Kratz
+- [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font)
+- wallpapers belong to their original artists: [PPLX Digital Wallpapers: I](https://perplexity.supply/products/pplx-digital-wallpapers-i) & [wallhaven](https://wallhaven.cc).

@@ -1,6 +1,3 @@
--- Ghostty config `keybind = cmd+shift+p=text:\x10` (\x10 is ctrl+p)
-rex.bind("shift+cmd+p", "pane.send_key", { key = "ctrl+p" })
-
 -- ── Project layouts ──
 -- Layouts live in projects.lua next to this file, kept out of the public repo.
 -- Each project becomes an action: `rex do <name>` or pick it in the command palette.
