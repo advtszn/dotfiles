@@ -2,7 +2,7 @@
 name: evidence-auditor
 description: Independent evidence reviewer for checking whether important research claims are supported by their sources
 tools: read, web_search, url_context
-extensions: ~/.pi/agent/git/github.com/advtszn/pi-web-search/src/index.ts
+extensions: ~/.pi/agent/git/github.com/advtszn/pi-web-search/src/index.ts, ~/.pi/agent/git/github.com/advtszn/pi-accounts/extensions/accounts.ts
 acceptanceRole: read-only
 thinking: high
 systemPromptMode: replace
