@@ -6,3 +6,6 @@ wallpapers
 
 # private: project names/paths (rex layouts)
 .config/rex/projects.lua
+
+# local-only: pi MCP servers (may reference work servers or secrets)
+.pi/agent/mcp.json
