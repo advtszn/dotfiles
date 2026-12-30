@@ -92,6 +92,10 @@ app_rules = [
   { app_id = "com.apple.finder",            floating = true },
   { app_id = "com.apple.systempreferences", floating = true },
   { app_id = "com.electron.wispr-flow",     floating = true },   # Wispr Flow: floats on whatever workspace is active
+  # Contacts, Messages, Phone: float centred, compact (smaller than the ⌥F full size), on the active workspace
+  { app_id = "com.apple.AddressBook",  floating = true, size = { w = 1000, h = 680 }, position = { x = 0.5, y = 0.5 } },
+  { app_id = "com.apple.MobileSMS",    floating = true, size = { w = 1000, h = 680 }, position = { x = 0.5, y = 0.5 } },
+  { app_id = "com.apple.mobilephone",  floating = true, size = { w = 1000, h = 680 }, position = { x = 0.5, y = 0.5 } },
 ]
 
 [modifier_combinations]
