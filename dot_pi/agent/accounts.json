@@ -10,7 +10,7 @@
     },
     {
       "name": "personal",
-      "provider": "openai"
+      "provider": "openai-codex"
     }
   ]
 }

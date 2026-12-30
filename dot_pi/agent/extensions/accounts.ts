@@ -220,6 +220,9 @@ export default async function (pi: ExtensionAPI) {
 				const hit = byId(list, name);
 				if (!hit) return ctx.ui.notify(`No account ${name ?? ""}. Use its provider ID, e.g. /switch remove anthropic-personal`, "warning");
 				writeAccounts(list.filter((a) => a !== hit));
+				// Drop it from /login and /model now, not only after /reload
+				pi.unregisterProvider(providerId(hit));
+				registered.delete(providerId(hit));
 				return ctx.ui.notify(`Removed ${providerId(hit)}. Its login stays in auth.json until you /logout it.`, "info");
 			}
 
