@@ -1,0 +1,12 @@
+{
+  "lastChangelogVersion": "1.12.0",
+  "theme": "vesper",
+  "defaultProvider": "anthropic",
+  "defaultModel": "claude-opus-5-5",
+  "warnings": {
+    "anthropicExtraUsage": false
+  },
+  "packages": [
+    "git:github.com/advtszn/pi-web-search"
+  ]
+}

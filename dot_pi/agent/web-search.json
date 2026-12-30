@@ -1,0 +1,5 @@
+{
+  "searchModels": {
+    "anthropic": "claude-sonnet-5-6"
+  }
+}
