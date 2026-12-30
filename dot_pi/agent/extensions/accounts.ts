@@ -16,9 +16,9 @@
  * so /model lists each model once per account. Log out of the plain provider and /reload.
  *
  *   /switch                       pick an account
- *   /switch <name>                switch (add the provider when a name is in several: /switch personal openai-codex)
- *   /switch add <name> <provider> add an account, then /login and choose it
- *   /switch remove <name> [provider]
+ *   /switch <provider-id>         switch, e.g. /switch anthropic-personal
+ *   /switch add <name> <provider> add an account (provider ID <provider>-<name>), then /login and choose it
+ *   /switch remove <provider-id>
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
@@ -117,27 +117,22 @@ export default async function (pi: ExtensionAPI) {
 		const typing = text.endsWith(" ") || text === "" ? "" : (words.pop() ?? "");
 		const before = words.length ? `${words.join(" ")} ` : "";
 		const list = readAccounts();
-		const names = [...new Set(list.map((a) => a.name))];
-		const providersOf = (name: string) => list.filter((a) => a.name === name).map((a) => a.provider);
 		let options: { value: string; description?: string }[] = [];
 
+		const ids = list.map((a) => ({ value: providerId(a), description: registry?.getProviderDisplayName?.(providerId(a)) }));
 		if (words.length === 0) {
 			options = [
-				...names.map((n) => ({ value: n, description: providersOf(n).join(", ") })),
+				...ids,
 				{ value: "add", description: "add an account: add <name> <provider>" },
-				{ value: "remove", description: "remove an account: remove <name> [provider]" },
+				{ value: "remove", description: "remove an account: remove <provider-id>" },
 			];
 		} else if (words[0] === "add" && words.length === 2) {
-			const taken = new Set(providersOf(words[1]));
+			const taken = new Set(list.filter((a) => a.name === words[1]).map((a) => a.provider));
 			options = baseProviders()
 				.filter((p) => !taken.has(p.id))
 				.map((p) => ({ value: p.id, description: `${p.name} → ${p.id}-${words[1]}` }));
 		} else if (words[0] === "remove" && words.length === 1) {
-			options = names.map((n) => ({ value: n, description: providersOf(n).join(", ") }));
-		} else if ((words[0] === "remove" && words.length === 2) || (words.length === 1 && names.includes(words[0]))) {
-			const name = words[words.length - 1];
-			const ps = providersOf(name);
-			if (ps.length > 1) options = ps.map((p) => ({ value: p, description: `${p}-${name}` }));
+			options = ids;
 		}
 
 		const hits = options.filter((o) => o.value.startsWith(typing));
@@ -167,13 +162,12 @@ export default async function (pi: ExtensionAPI) {
 		if (!logins.has(base)) pi.registerProvider(base, { models: [] } as any);
 	}
 
-	const find = (list: Account[], name?: string, provider?: string) =>
-		list.filter((a) => a.name === name && (!provider || a.provider === provider));
+	const byId = (list: Account[], id?: string) => list.find((a) => providerId(a) === id);
 
 	async function switchTo(a: Account, ctx: any) {
 		const id = providerId(a);
 		const current = ctx.model;
-		if (current?.provider === id) return ctx.ui.notify(`Already on ${a.name}`, "info");
+		if (current?.provider === id) return ctx.ui.notify(`Already on ${id}`, "info");
 		const models = ctx.modelRegistry.getAll().filter((m: any) => m.provider === id);
 		const defaultId = ctx.modelRegistry.getProvider(id)?.getDefaultModelId?.();
 		// Same model on the other account; otherwise the provider's default, then its first model
@@ -181,21 +175,21 @@ export default async function (pi: ExtensionAPI) {
 			(current && models.find((m: any) => m.id === current.id)) ??
 			models.find((m: any) => m.id === defaultId) ??
 			models[0];
-		if (!model) return ctx.ui.notify(`${a.name} has no models (${id})`, "error");
+		if (!model) return ctx.ui.notify(`${id} has no models`, "error");
 		const level = pi.getThinkingLevel();
 		if (!(await pi.setModel(model))) {
-			return ctx.ui.notify(`${a.name} isn't signed in. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(id)}".`, "warning");
+			return ctx.ui.notify(`${id} isn't signed in. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(id)}".`, "warning");
 		}
 		pi.setThinkingLevel(level);
 		const crossed = current && current.api !== model.api;
 		ctx.ui.notify(
-			`Switched to ${a.name} · ${model.id}${crossed ? ". Earlier thinking doesn't carry over to another provider, and the next reply re-reads the whole conversation." : ""}`,
+			`Switched to ${id} · ${model.id}${crossed ? ". Earlier thinking doesn't carry over to another provider, and the next reply re-reads the whole conversation." : ""}`,
 			"info",
 		);
 	}
 
 	pi.registerCommand("switch", {
-		description: "Switch this session to another account: /switch, /switch <name>, /switch add <name> <provider>",
+		description: "Switch this session to another account: /switch, /switch <provider-id>, /switch add <name> <provider>",
 		getArgumentCompletions: (prefix: string) => complete(prefix),
 		handler: async (args, ctx) => {
 			const list = readAccounts();
@@ -203,7 +197,7 @@ export default async function (pi: ExtensionAPI) {
 
 			if (cmd === "add") {
 				if (!name || !provider) return ctx.ui.notify("Usage: /switch add <name> <provider>, e.g. /switch add personal anthropic", "warning");
-				if (find(list, name, provider).length) return ctx.ui.notify(`${provider}-${name} already exists`, "warning");
+				if (byId(list, `${provider}-${name}`)) return ctx.ui.notify(`${provider}-${name} already exists`, "warning");
 				const account = { name, provider };
 				try {
 					await register(account);
@@ -219,23 +213,22 @@ export default async function (pi: ExtensionAPI) {
 					sm[providerId(account)] = sm[same];
 					writeFileSync(WEB_SEARCH, `${JSON.stringify(ws, null, 2)}\n`);
 				}
-				return ctx.ui.notify(`Added ${providerId(account)}. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(providerId(account))}", then /switch ${name}.`, "info");
+				return ctx.ui.notify(`Added ${providerId(account)}. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(providerId(account))}", then /switch ${providerId(account)}.`, "info");
 			}
 
 			if (cmd === "remove") {
-				const hits = find(list, name, provider);
-				if (hits.length !== 1) return ctx.ui.notify(hits.length ? `${name} is in several providers: /switch remove ${name} <provider>` : `No account named ${name}`, "warning");
-				writeAccounts(list.filter((a) => a !== hits[0]));
-				return ctx.ui.notify(`Removed ${providerId(hits[0])}. Its login stays in auth.json until you /logout it.`, "info");
+				const hit = byId(list, name);
+				if (!hit) return ctx.ui.notify(`No account ${name ?? ""}. Use its provider ID, e.g. /switch remove anthropic-personal`, "warning");
+				writeAccounts(list.filter((a) => a !== hit));
+				return ctx.ui.notify(`Removed ${providerId(hit)}. Its login stays in auth.json until you /logout it.`, "info");
 			}
 
 			if (!list.length) return ctx.ui.notify("No accounts yet. Add one: /switch add work anthropic", "info");
 
 			let target: Account | undefined;
 			if (cmd) {
-				const hits = find(list, cmd, name);
-				if (hits.length !== 1) return ctx.ui.notify(hits.length ? `${cmd} is in several providers: /switch ${cmd} <provider>` : `No account named ${cmd}`, "warning");
-				target = hits[0];
+				target = byId(list, cmd);
+				if (!target) return ctx.ui.notify(`No account ${cmd}. Use its provider ID, e.g. /switch anthropic-personal`, "warning");
 			} else {
 				const rows = list.map((a) => {
 					const id = providerId(a);
