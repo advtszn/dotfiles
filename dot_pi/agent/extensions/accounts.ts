@@ -97,6 +97,52 @@ function copyProvider(native: any, id: string, name: string) {
 
 export default async function (pi: ExtensionAPI) {
 	const registered = new Set<string>();
+	let registry: any; // for suggestions, which get no ctx
+	pi.on("session_start", async (_e, ctx) => {
+		registry = ctx.modelRegistry;
+	});
+
+	/** Built-in providers an account can copy: every provider with models, plus ones already used. */
+	function baseProviders(): { id: string; name: string }[] {
+		const list = readAccounts();
+		const copies = new Set(list.map(providerId));
+		const ids = new Set<string>([...list.map((a) => a.provider)]);
+		for (const m of registry?.getAll?.() ?? []) if (!copies.has(m.provider)) ids.add(m.provider);
+		return [...ids].sort().map((id) => ({ id, name: registry?.getProviderDisplayName?.(id) ?? id }));
+	}
+
+	/** Suggestions for the word being typed, by its position: /switch <name|add|remove> <…> <…> */
+	function complete(text: string) {
+		const words = text.split(/\s+/).filter(Boolean);
+		const typing = text.endsWith(" ") || text === "" ? "" : (words.pop() ?? "");
+		const before = words.length ? `${words.join(" ")} ` : "";
+		const list = readAccounts();
+		const names = [...new Set(list.map((a) => a.name))];
+		const providersOf = (name: string) => list.filter((a) => a.name === name).map((a) => a.provider);
+		let options: { value: string; description?: string }[] = [];
+
+		if (words.length === 0) {
+			options = [
+				...names.map((n) => ({ value: n, description: providersOf(n).join(", ") })),
+				{ value: "add", description: "add an account: add <name> <provider>" },
+				{ value: "remove", description: "remove an account: remove <name> [provider]" },
+			];
+		} else if (words[0] === "add" && words.length === 2) {
+			const taken = new Set(providersOf(words[1]));
+			options = baseProviders()
+				.filter((p) => !taken.has(p.id))
+				.map((p) => ({ value: p.id, description: `${p.name} → ${p.id}-${words[1]}` }));
+		} else if (words[0] === "remove" && words.length === 1) {
+			options = names.map((n) => ({ value: n, description: providersOf(n).join(", ") }));
+		} else if ((words[0] === "remove" && words.length === 2) || (words.length === 1 && names.includes(words[0]))) {
+			const name = words[words.length - 1];
+			const ps = providersOf(name);
+			if (ps.length > 1) options = ps.map((p) => ({ value: p, description: `${p}-${name}` }));
+		}
+
+		const hits = options.filter((o) => o.value.startsWith(typing));
+		return hits.length ? hits.map((o) => ({ value: `${before}${o.value}`, label: o.value, description: o.description })) : null;
+	}
 
 	async function register(a: Account) {
 		const id = providerId(a);
@@ -150,10 +196,7 @@ export default async function (pi: ExtensionAPI) {
 
 	pi.registerCommand("switch", {
 		description: "Switch this session to another account: /switch, /switch <name>, /switch add <name> <provider>",
-		getArgumentCompletions: (prefix: string) =>
-			["add", "remove", ...new Set(readAccounts().map((a) => a.name))]
-				.filter((w) => w.startsWith(prefix))
-				.map((w) => ({ value: w, label: w })),
+		getArgumentCompletions: (prefix: string) => complete(prefix),
 		handler: async (args, ctx) => {
 			const list = readAccounts();
 			const [cmd, name, provider] = (args ?? "").trim().split(/\s+/).filter(Boolean);
