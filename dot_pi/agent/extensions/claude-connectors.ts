@@ -16,7 +16,10 @@
  * proxy is built for Claude Code. If it breaks after a Claude Code update, bump UA.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const LIST_URL = "https://api.anthropic.com/v1/mcp_servers?limit=100";
 const PROXY = "https://mcp-proxy.anthropic.com/v1/mcp";
@@ -30,6 +33,15 @@ type Connector = {
 	cached_init_response?: { serverInfo?: { description?: string } };
 };
 
+/** First Anthropic account in accounts.json (accounts.ts), for sessions on another provider. */
+function firstAnthropicAccount(): string {
+	try {
+		const a = JSON.parse(readFileSync(join(getAgentDir(), "accounts.json"), "utf8")).accounts?.find((x: any) => x?.provider === "anthropic");
+		if (a) return `${a.provider}-${a.name}`;
+	} catch {}
+	return "anthropic";
+}
+
 const slug = (name: string) =>
 	name.toLowerCase().replace(/\.com$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -38,8 +50,8 @@ export default function (pi: ExtensionAPI) {
 	let useProviderAuth = true; // pi's own `auth: { provider }`, refreshed per call; header fallback if refused
 	let timer: ReturnType<typeof setInterval> | undefined;
 
-	let provider = "anthropic"; // the Anthropic account this session is on (see accounts.ts)
-	const providerOf = (ctx: any) => (ctx.model?.api === "anthropic-messages" ? ctx.model.provider : "anthropic");
+	let provider = firstAnthropicAccount(); // the Anthropic account this session is on (see accounts.ts)
+	const providerOf = (ctx: any) => (ctx.model?.api === "anthropic-messages" ? ctx.model.provider : provider);
 
 	async function token(ctx: any): Promise<string | undefined> {
 		const auth = await ctx.modelRegistry.getProviderAuth(provider);

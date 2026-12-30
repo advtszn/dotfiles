@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.12.0",
   "theme": "vesper",
-  "defaultProvider": "anthropic",
+  "defaultProvider": "anthropic-work",
   "defaultModel": "claude-opus-5-5",
   "warnings": {
     "anthropicExtraUsage": false

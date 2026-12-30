@@ -10,7 +10,10 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
 
 /** Shorten from the left so the end of the path (the folder you're in) stays visible. */
 function fitPath(path: string, max: number): string {
@@ -21,6 +24,16 @@ function fitPath(path: string, max: number): string {
 
 // ---------- /usage ----------
 
+/** First Anthropic account in accounts.json (accounts.ts), for sessions on another provider. */
+function firstAnthropicAccount(): string {
+	try {
+		const a = JSON.parse(readFileSync(join(getAgentDir(), "accounts.json"), "utf8")).accounts?.find((x: any) => x?.provider === "anthropic");
+		if (a) return `${a.provider}-${a.name}`;
+	} catch {}
+	return "anthropic";
+}
+
+
 type Window = { utilization: number; resets_at: string | null } | null;
 type UsageCard = { fetchedAt: string; five_hour: Window; seven_day: Window } | { error: string };
 
@@ -29,7 +42,7 @@ const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
 async function fetchUsage(ctx: any): Promise<UsageCard> {
 	try {
 		// The Anthropic account this session is on (accounts.ts adds anthropic-<name> copies)
-		const provider = ctx.model?.api === "anthropic-messages" ? ctx.model.provider : "anthropic";
+		const provider = ctx.model?.api === "anthropic-messages" ? ctx.model.provider : firstAnthropicAccount();
 		const auth = await ctx.modelRegistry.getProviderAuth(provider);
 		const token = auth?.auth?.apiKey;
 		if (!token || !/oauth/i.test(auth?.source ?? "")) {

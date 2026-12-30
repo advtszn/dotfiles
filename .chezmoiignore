@@ -9,3 +9,4 @@ wallpapers
 
 # local-only: pi MCP servers (may reference work servers or secrets)
 .pi/agent/mcp.json
+.pi/agent/account-mcp.json

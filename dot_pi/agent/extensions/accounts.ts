@@ -1,22 +1,24 @@
 /**
  * accounts: several logins per provider, switched per session with /switch.
  *
- * pi keeps one login per provider. This extension registers a copy of a built-in
- * provider for each extra account (anthropic-personal, openai-codex-work, …), so each
- * account has its own entry in auth.json, signs in with /login, and is refreshed by pi
- * like any provider. /switch moves the current session to the same model on another
- * account: the conversation is untouched, and other sessions keep their own account.
+ * pi keeps one login per provider ID. For each account this extension registers a copy of
+ * a built-in provider under its own provider ID, `<provider>-<name>` (anthropic-work,
+ * anthropic-personal, openai-codex-personal, …). Each copy has its own entry in auth.json,
+ * signs in with /login like any provider, and is refreshed by pi. /switch moves the current
+ * session to the same model on another account: the conversation carries over, and other
+ * sessions keep their own account.
  *
  * Config: ~/.pi/agent/accounts.json
- *   { "accounts": [
- *       { "name": "work",     "provider": "anthropic" },
- *       { "name": "personal", "provider": "anthropic-personal", "base": "anthropic" } ] }
- * An account with `base` is a copy of that built-in provider; one without is the provider itself.
+ *   { "accounts": [ { "name": "work", "provider": "anthropic" },
+ *                   { "name": "personal", "provider": "anthropic" } ] }
  *
- *   /switch                     pick an account
- *   /switch personal            switch directly
- *   /switch add <name> <base>   add an account (then /login and pick it)
- *   /switch remove <name>       forget an account (its login stays in auth.json until /logout)
+ * A built-in provider's own models are hidden once it has accounts and no login of its own,
+ * so /model lists each model once per account. Log out of the plain provider and /reload.
+ *
+ *   /switch                       pick an account
+ *   /switch <name>                switch (add the provider when a name is in several: /switch personal openai-codex)
+ *   /switch add <name> <provider> add an account, then /login and choose it
+ *   /switch remove <name> [provider]
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
@@ -24,20 +26,25 @@ import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } fr
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-type Account = { name: string; provider: string; base?: string };
-const CONFIG = join(getAgentDir(), "accounts.json");
-const WEB_SEARCH = join(getAgentDir(), "web-search.json");
+type Account = { name: string; provider: string };
+const AGENT = getAgentDir();
+const CONFIG = join(AGENT, "accounts.json");
+const WEB_SEARCH = join(AGENT, "web-search.json");
 
-function readAccounts(): Account[] {
+export const providerId = (a: Account) => `${a.provider}-${a.name}`;
+
+function readJson(path: string): any {
 	try {
-		return (JSON.parse(readFileSync(CONFIG, "utf8")).accounts ?? []) as Account[];
+		return JSON.parse(readFileSync(path, "utf8"));
 	} catch {
-		return [];
+		return undefined;
 	}
 }
-function writeAccounts(accounts: Account[]) {
-	writeFileSync(CONFIG, `${JSON.stringify({ accounts }, null, 2)}\n`);
-}
+const readAccounts = (): Account[] =>
+	(readJson(CONFIG)?.accounts ?? []).filter((a: any) => typeof a?.name === "string" && typeof a?.provider === "string");
+const writeAccounts = (accounts: Account[]) => writeFileSync(CONFIG, `${JSON.stringify({ accounts }, null, 2)}\n`);
+/** Providers with a login of their own in auth.json (read directly: no ctx while loading). */
+const storedLogins = (): Set<string> => new Set(Object.keys(readJson(join(AGENT, "auth.json")) ?? {}));
 
 /** pi's own pi-ai package dir: beside pi-coding-agent (flat install) or inside it (nested). */
 function piAiDir(): string | undefined {
@@ -48,30 +55,35 @@ function piAiDir(): string | undefined {
 	);
 }
 
-/** The built-in provider object with id `base`, from pi's own pi-ai (same code pi runs). */
-async function loadNativeProvider(base: string): Promise<any> {
+/** The built-in provider object with this id, from pi's own pi-ai (the same code pi runs). */
+const natives = new Map<string, any>();
+async function loadNativeProvider(id: string): Promise<any> {
+	if (natives.has(id)) return natives.get(id);
 	const dir = piAiDir();
 	if (!dir) throw new Error("pi-ai not found next to pi");
-	const providers = join(dir, "dist/providers");
-	const files = [`${base}.js`, ...readdirSync(providers).filter((f) => f.endsWith(".js") && !f.includes("."+"models"))];
-	for (const file of [...new Set(files)]) {
-		const path = join(providers, file);
+	const folder = join(dir, "dist/providers");
+	const files = [`${id}.js`, ...readdirSync(folder).filter((f) => f.endsWith(".js") && !f.includes(".models"))];
+	for (const file of new Set(files)) {
+		const path = join(folder, file);
 		if (!existsSync(path)) continue;
 		const mod: any = await import(pathToFileURL(path).href);
-		for (const [key, value] of Object.entries(mod)) {
-			if (!key.endsWith("Provider") || typeof value !== "function" || (value as any).length > 1) continue;
+		for (const [key, factory] of Object.entries(mod)) {
+			if (!key.endsWith("Provider") || typeof factory !== "function" || factory.length > 1) continue;
 			try {
-				const provider = (value as () => any)();
-				if (provider?.id === base) return provider;
+				const provider = (factory as () => any)();
+				if (provider?.id === id) {
+					natives.set(id, provider);
+					return provider;
+				}
 			} catch {
-				// a factory that needs arguments isn't the one we want
+				// a factory that needs arguments isn't a built-in provider
 			}
 		}
 	}
-	throw new Error(`no built-in provider "${base}"`);
+	throw new Error(`no built-in provider "${id}"`);
 }
 
-/** A copy of `native` under another id: same API, models, login flow and settings. */
+/** A copy of a built-in provider under another provider ID: same API, models, login flow and settings. */
 function copyProvider(native: any, id: string, name: string) {
 	const retag = (m: any) => ({ ...m, provider: id });
 	return {
@@ -83,98 +95,114 @@ function copyProvider(native: any, id: string, name: string) {
 	};
 }
 
-const label = (base: string, name: string) => `${base[0].toUpperCase()}${base.slice(1)} (${name})`;
-
 export default async function (pi: ExtensionAPI) {
 	const registered = new Set<string>();
 
-	async function registerCopy(a: Account) {
-		if (!a.base || registered.has(a.provider)) return;
-		const native = await loadNativeProvider(a.base);
-		pi.registerProvider(copyProvider(native, a.provider, label(native.name ?? a.base, a.name)) as any);
-		registered.add(a.provider);
+	async function register(a: Account) {
+		const id = providerId(a);
+		if (registered.has(id)) return;
+		const native = await loadNativeProvider(a.provider);
+		pi.registerProvider(copyProvider(native, id, `${native.name ?? a.provider} (${a.name})`) as any);
+		registered.add(id);
 	}
 
-	// Registered while pi loads, so a session resumed on a copied account finds its model.
-	for (const a of readAccounts()) {
+	// Registered while pi loads, so a session resumed on an account finds its model.
+	const accounts = readAccounts();
+	for (const a of accounts) {
 		try {
-			await registerCopy(a);
+			await register(a);
 		} catch (err) {
-			console.error(`accounts: couldn't add ${a.name}: ${err instanceof Error ? err.message : err}`);
+			console.error(`accounts: couldn't add ${a.name} (${a.provider}): ${err instanceof Error ? err.message : err}`);
 		}
 	}
+	// Hide a built-in provider's own models once its accounts replace it (no login of its own left).
+	const logins = storedLogins();
+	for (const base of new Set(accounts.map((a) => a.provider))) {
+		if (!logins.has(base)) pi.registerProvider(base, { models: [] } as any);
+	}
+
+	const find = (list: Account[], name?: string, provider?: string) =>
+		list.filter((a) => a.name === name && (!provider || a.provider === provider));
 
 	async function switchTo(a: Account, ctx: any) {
+		const id = providerId(a);
 		const current = ctx.model;
-		if (current?.provider === a.provider) return ctx.ui.notify(`Already on ${a.name}`, "info");
+		if (current?.provider === id) return ctx.ui.notify(`Already on ${a.name}`, "info");
+		const models = ctx.modelRegistry.getAll().filter((m: any) => m.provider === id);
+		const defaultId = ctx.modelRegistry.getProvider(id)?.getDefaultModelId?.();
+		// Same model on the other account; otherwise the provider's default, then its first model
 		const model =
-			(current && ctx.modelRegistry.find(a.provider, current.id)) ??
-			ctx.modelRegistry.getAll().find((m: any) => m.provider === a.provider);
-		if (!model) return ctx.ui.notify(`${a.name} has no models (provider ${a.provider})`, "error");
+			(current && models.find((m: any) => m.id === current.id)) ??
+			models.find((m: any) => m.id === defaultId) ??
+			models[0];
+		if (!model) return ctx.ui.notify(`${a.name} has no models (${id})`, "error");
 		const level = pi.getThinkingLevel();
 		if (!(await pi.setModel(model))) {
-			return ctx.ui.notify(`${a.name} isn't signed in. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(a.provider)}".`, "warning");
+			return ctx.ui.notify(`${a.name} isn't signed in. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(id)}".`, "warning");
 		}
 		pi.setThinkingLevel(level);
-		ctx.ui.notify(`Switched to ${a.name} · ${model.id}`, "info");
+		const crossed = current && current.api !== model.api;
+		ctx.ui.notify(
+			`Switched to ${a.name} · ${model.id}${crossed ? ". Earlier thinking doesn't carry over to another provider, and the next reply re-reads the whole conversation." : ""}`,
+			"info",
+		);
 	}
 
 	pi.registerCommand("switch", {
-		description: "Switch this session to another account (/switch, /switch <name>, /switch add <name> <provider>)",
-		getArgumentCompletions: (prefix: string) => {
-			const words = ["add", "remove", ...readAccounts().map((a) => a.name)];
-			return words.filter((w) => w.startsWith(prefix)).map((w) => ({ value: w, label: w }));
-		},
+		description: "Switch this session to another account: /switch, /switch <name>, /switch add <name> <provider>",
+		getArgumentCompletions: (prefix: string) =>
+			["add", "remove", ...new Set(readAccounts().map((a) => a.name))]
+				.filter((w) => w.startsWith(prefix))
+				.map((w) => ({ value: w, label: w })),
 		handler: async (args, ctx) => {
-			const accounts = readAccounts();
-			const [cmd, name, base] = (args ?? "").trim().split(/\s+/).filter(Boolean);
+			const list = readAccounts();
+			const [cmd, name, provider] = (args ?? "").trim().split(/\s+/).filter(Boolean);
 
 			if (cmd === "add") {
-				if (!name || !base) return ctx.ui.notify("Usage: /switch add <name> <provider>, e.g. /switch add personal anthropic", "warning");
-				if (accounts.some((a) => a.name === name)) return ctx.ui.notify(`${name} already exists`, "warning");
-				const account: Account = { name, provider: `${base}-${name}`, base };
-				// The first account of a provider is the provider itself
-				if (!accounts.some((a) => a.provider === base)) accounts.push({ name: `${base}`, provider: base });
+				if (!name || !provider) return ctx.ui.notify("Usage: /switch add <name> <provider>, e.g. /switch add personal anthropic", "warning");
+				if (find(list, name, provider).length) return ctx.ui.notify(`${provider}-${name} already exists`, "warning");
+				const account = { name, provider };
 				try {
-					await registerCopy(account);
+					await register(account);
 				} catch (err) {
 					return ctx.ui.notify(`Couldn't add ${name}: ${err instanceof Error ? err.message : err}`, "error");
 				}
-				accounts.push(account);
-				writeAccounts(accounts);
-				// Searches on the new account use the same lighter model as its base
-				try {
-					const ws = JSON.parse(readFileSync(WEB_SEARCH, "utf8"));
-					if (ws.searchModels?.[base] && !ws.searchModels[account.provider]) {
-						ws.searchModels[account.provider] = ws.searchModels[base];
-						writeFileSync(WEB_SEARCH, `${JSON.stringify(ws, null, 2)}\n`);
-					}
-				} catch {}
-				return ctx.ui.notify(`Added ${name}. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(account.provider)}", then /switch ${name}.`, "info");
+				writeAccounts([...list, account]);
+				// Searches on the new account use the lighter model its provider already has
+				const ws = readJson(WEB_SEARCH);
+				const sm = ws?.searchModels;
+				const same = sm && Object.keys(sm).find((k) => k === provider || k.startsWith(`${provider}-`));
+				if (same && !sm[providerId(account)]) {
+					sm[providerId(account)] = sm[same];
+					writeFileSync(WEB_SEARCH, `${JSON.stringify(ws, null, 2)}\n`);
+				}
+				return ctx.ui.notify(`Added ${providerId(account)}. Run /login and choose "${ctx.modelRegistry.getProviderDisplayName(providerId(account))}", then /switch ${name}.`, "info");
 			}
 
 			if (cmd === "remove") {
-				const next = accounts.filter((a) => a.name !== name);
-				if (next.length === accounts.length) return ctx.ui.notify(`No account named ${name}`, "warning");
-				writeAccounts(next);
-				return ctx.ui.notify(`Removed ${name}. Its login stays in auth.json until you /logout that provider.`, "info");
+				const hits = find(list, name, provider);
+				if (hits.length !== 1) return ctx.ui.notify(hits.length ? `${name} is in several providers: /switch remove ${name} <provider>` : `No account named ${name}`, "warning");
+				writeAccounts(list.filter((a) => a !== hits[0]));
+				return ctx.ui.notify(`Removed ${providerId(hits[0])}. Its login stays in auth.json until you /logout it.`, "info");
 			}
 
-			if (accounts.length === 0) {
-				return ctx.ui.notify("No accounts yet. Add one: /switch add personal anthropic", "info");
-			}
+			if (!list.length) return ctx.ui.notify("No accounts yet. Add one: /switch add work anthropic", "info");
 
-			let target = cmd ? accounts.find((a) => a.name === cmd) : undefined;
-			if (cmd && !target) return ctx.ui.notify(`No account named ${cmd}`, "warning");
-			if (!target) {
-				const rows = accounts.map((a) => {
-					const here = ctx.model?.provider === a.provider ? " ← current" : "";
-					const signedIn = ctx.modelRegistry.getProviderAuthStatus(a.provider)?.configured ? "" : " (not signed in)";
-					return `${a.name} · ${a.provider}${signedIn}${here}`;
+			let target: Account | undefined;
+			if (cmd) {
+				const hits = find(list, cmd, name);
+				if (hits.length !== 1) return ctx.ui.notify(hits.length ? `${cmd} is in several providers: /switch ${cmd} <provider>` : `No account named ${cmd}`, "warning");
+				target = hits[0];
+			} else {
+				const rows = list.map((a) => {
+					const id = providerId(a);
+					const here = ctx.model?.provider === id ? "  ← current" : "";
+					const out = ctx.modelRegistry.getProviderAuthStatus(id)?.configured ? "" : "  (not signed in)";
+					return `${a.name} · ${id}${out}${here}`;
 				});
 				const choice = await ctx.ui.select("Switch account", rows);
 				if (!choice) return;
-				target = accounts[rows.indexOf(choice)];
+				target = list[rows.indexOf(choice)];
 			}
 			await switchTo(target, ctx);
 		},

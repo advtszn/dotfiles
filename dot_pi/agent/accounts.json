@@ -1,6 +1,12 @@
 {
   "accounts": [
-    { "name": "work", "provider": "anthropic" },
-    { "name": "personal", "provider": "anthropic-personal", "base": "anthropic" }
+    {
+      "name": "work",
+      "provider": "anthropic"
+    },
+    {
+      "name": "personal",
+      "provider": "anthropic"
+    }
   ]
 }
