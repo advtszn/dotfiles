@@ -196,7 +196,7 @@ export default async function (pi: ExtensionAPI) {
 			} else {
 				const rows = list.map((a) => {
 					const id = providerId(a);
-					const here = ctx.model?.provider === id ? "  ← current" : "";
+					const here = ctx.model?.provider === id ? "  ✓" : "";
 					const out = ctx.modelRegistry.getProviderAuthStatus(id)?.configured ? "" : "  (not signed in)";
 					return `${a.name} · ${id}${out}${here}`;
 				});
