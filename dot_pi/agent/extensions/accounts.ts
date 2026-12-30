@@ -46,13 +46,34 @@ const writeAccounts = (accounts: Account[]) => writeFileSync(CONFIG, `${JSON.str
 /** Providers with a login of their own in auth.json (read directly: no ctx while loading). */
 const storedLogins = (): Set<string> => new Set(Object.keys(readJson(join(AGENT, "auth.json")) ?? {}));
 
-/** pi's own pi-ai package dir: beside pi-coding-agent (flat install) or inside it (nested). */
-function piAiDir(): string | undefined {
+/** pi's own package dir (pi-coding-agent). */
+function piDir(): string {
 	let dir = dirname(realpathSync(process.argv[1]));
 	while (dir !== dirname(dir) && !existsSync(join(dir, "package.json"))) dir = dirname(dir);
+	return dir;
+}
+
+/** pi's own pi-ai package dir: beside pi-coding-agent (flat install) or inside it (nested). */
+function piAiDir(): string | undefined {
+	const dir = piDir();
 	return [join(dir, "node_modules/@earendil-works/pi-ai"), join(dir, "../pi-ai")].find((d) =>
 		existsSync(join(d, "dist/providers")),
 	);
+}
+
+/** pi's own default model per built-in provider (the table /model and new sessions use). */
+let defaults: Record<string, string> | undefined;
+async function defaultModelFor(provider: string): Promise<string | undefined> {
+	if (!defaults) {
+		defaults = {};
+		const path = join(piDir(), "dist/core/model-resolver.js");
+		if (existsSync(path)) {
+			try {
+				defaults = (await import(pathToFileURL(path).href)).defaultModelPerProvider ?? {};
+			} catch {}
+		}
+	}
+	return defaults[provider];
 }
 
 /** The built-in provider object with this id, from pi's own pi-ai (the same code pi runs). */
@@ -169,8 +190,8 @@ export default async function (pi: ExtensionAPI) {
 		const current = ctx.model;
 		if (current?.provider === id) return ctx.ui.notify(`Already on ${id}`, "info");
 		const models = ctx.modelRegistry.getAll().filter((m: any) => m.provider === id);
-		const defaultId = ctx.modelRegistry.getProvider(id)?.getDefaultModelId?.();
-		// Same model on the other account; otherwise the provider's default, then its first model
+		const defaultId = ctx.modelRegistry.getProvider(id)?.getDefaultModelId?.() ?? (await defaultModelFor(a.provider));
+		// Same model on the other account; otherwise pi's default for the provider, then its first model
 		const model =
 			(current && models.find((m: any) => m.id === current.id)) ??
 			models.find((m: any) => m.id === defaultId) ??
