@@ -9,7 +9,8 @@
   "packages": [
     "git:github.com/advtszn/pi-web-search",
     "npm:pi-image-view",
-    "git:github.com/advtszn/pi-accounts"
+    "git:github.com/advtszn/pi-accounts",
+    "npm:pi-subagents"
   ],
   "defaultTools": [
     "+codemode"
@@ -17,5 +18,24 @@
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-image-view\",\"scope\":\"user\"}": "0.5.0"
   },
-  "quietStartup": "header"
+  "quietStartup": "header",
+  "subagents": {
+    "agentOverridesByProvider": {
+      "anthropic-work": {
+        "scout": {
+          "model": "anthropic-work/claude-sonnet-5-6"
+        }
+      },
+      "anthropic-personal": {
+        "scout": {
+          "model": "anthropic-personal/claude-sonnet-5-6"
+        }
+      },
+      "openai-codex-personal": {
+        "scout": {
+          "model": "openai-codex-personal/gpt-6.2-sol"
+        }
+      }
+    }
+  }
 }
