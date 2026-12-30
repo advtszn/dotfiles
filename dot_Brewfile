@@ -56,9 +56,7 @@ brew "lsd"
 # Powerful, lightweight programming language
 brew "lua"
 # Development kit for the Java programming language
-brew "openjdk"
 # Java-based project management
-brew "maven"
 # Polyglot runtime manager (asdf rust clone)
 brew "mise"
 # Simple tool to make locally trusted development certificates

@@ -2,6 +2,9 @@
 # fish_add_path skips entries already present, so nested shells don't duplicate
 set -gx BUN_INSTALL $HOME/.bun
 set -gx PNPM_HOME $HOME/Library/pnpm
+# nix global toolchain (~/.config/nix/global flake): JDK + Maven
+fish_add_path $HOME/.nix-profile/bin
+set -gx JAVA_HOME $HOME/.nix-profile
 fish_add_path $BUN_INSTALL/bin $PNPM_HOME/bin $HOME/.local/bin $HOME/go/bin $HOME/.grok/bin $HOME/.opencode/bin
 
 if status is-interactive
