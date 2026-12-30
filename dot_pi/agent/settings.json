@@ -24,15 +24,24 @@
       "anthropic-work": {
         "scout": {
           "model": "anthropic-work/claude-sonnet-5-6"
+        },
+        "researcher": {
+          "model": "anthropic-work/claude-sonnet-5-6"
         }
       },
       "anthropic-personal": {
         "scout": {
           "model": "anthropic-personal/claude-sonnet-5-6"
+        },
+        "researcher": {
+          "model": "anthropic-personal/claude-sonnet-5-6"
         }
       },
       "openai-codex-personal": {
         "scout": {
+          "model": "openai-codex-personal/gpt-6.2-sol"
+        },
+        "researcher": {
           "model": "openai-codex-personal/gpt-6.2-sol"
         }
       }
