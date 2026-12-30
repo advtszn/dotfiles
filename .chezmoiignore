@@ -10,3 +10,8 @@ wallpapers
 # local-only: pi MCP servers (may reference work servers or secrets)
 .pi/agent/mcp.json
 .pi/agent/account-mcp.json
+
+# copied from amosblomqvist/pi-config (no licence): kept local
+.pi/agent/skills/analyze-sessions
+.pi/agent/extensions/ask-user-question.ts
+.pi/agent/extensions/custom-header.ts
