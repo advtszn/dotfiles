@@ -45,6 +45,8 @@
     },
   },
   "git_panel": {
+    "group_by": "none",
+    "tree_view": true,
     "button": true,
     "dock": "left",
   },

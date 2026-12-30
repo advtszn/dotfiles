@@ -1,0 +1,6 @@
+[tools]
+aube = { version = "latest", workflow = ["release-plz.yml@refs/heads/main", "release.yml@refs/heads/main"] }
+node = "24"
+
+[settings]
+idiomatic_version_file_enable_tools = ["node"]
