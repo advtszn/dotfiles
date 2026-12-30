@@ -8,7 +8,8 @@
   },
   "packages": [
     "git:github.com/advtszn/pi-web-search",
-    "npm:pi-image-view"
+    "npm:pi-image-view",
+    "git:github.com/advtszn/pi-accounts"
   ],
   "defaultTools": [
     "+codemode"
