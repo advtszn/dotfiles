@@ -7,6 +7,7 @@
     "anthropicExtraUsage": false
   },
   "packages": [
-    "git:github.com/advtszn/pi-web-search"
+    "git:github.com/advtszn/pi-web-search",
+    "npm:pi-image-view"
   ]
 }
