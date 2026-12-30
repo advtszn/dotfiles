@@ -9,5 +9,8 @@
   "packages": [
     "git:github.com/advtszn/pi-web-search",
     "npm:pi-image-view"
+  ],
+  "defaultTools": [
+    "+codemode"
   ]
 }
