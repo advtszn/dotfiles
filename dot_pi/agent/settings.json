@@ -12,5 +12,8 @@
   ],
   "defaultTools": [
     "+codemode"
-  ]
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-image-view\",\"scope\":\"user\"}": "0.5.0"
+  }
 }

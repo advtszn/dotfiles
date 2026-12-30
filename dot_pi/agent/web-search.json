@@ -1,5 +1,6 @@
 {
   "searchModels": {
-    "anthropic": "claude-sonnet-5-6"
+    "anthropic": "claude-sonnet-5-6",
+    "anthropic-personal": "claude-sonnet-5-6"
   }
 }

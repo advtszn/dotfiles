@@ -28,10 +28,12 @@ const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
 
 async function fetchUsage(ctx: any): Promise<UsageCard> {
 	try {
-		const auth = await ctx.modelRegistry.getProviderAuth("anthropic");
+		// The Anthropic account this session is on (accounts.ts adds anthropic-<name> copies)
+		const provider = ctx.model?.api === "anthropic-messages" ? ctx.model.provider : "anthropic";
+		const auth = await ctx.modelRegistry.getProviderAuth(provider);
 		const token = auth?.auth?.apiKey;
 		if (!token || !/oauth/i.test(auth?.source ?? "")) {
-			return { error: "Not logged in to Anthropic with a Claude plan. Run /login anthropic." };
+			return { error: "Not logged in to Anthropic with a Claude plan. Run /login and pick this account." };
 		}
 		const res = await fetch(USAGE_URL, {
 			headers: {

@@ -7,7 +7,7 @@
  * (GET https://api.anthropic.com/v1/mcp_servers) and registers every eligible one as an MCP
  * server that goes through Anthropic's MCP proxy (https://mcp-proxy.anthropic.com/v1/mcp/<id>).
  * Anthropic holds the sign-ins to Notion, Slack and the rest, so nothing needs a separate login
- * here, and switching pi's Anthropic account switches the connectors with it.
+ * here, and switching account (accounts.ts /switch) switches the connectors with it.
  *
  * Tools load on demand (exposure "deferred"), so 200+ connector tools don't fill the context.
  * Names: claude-<connector>, e.g. claude-notion → tools mcp__claude_notion__notion-search.
@@ -38,8 +38,11 @@ export default function (pi: ExtensionAPI) {
 	let useProviderAuth = true; // pi's own `auth: { provider }`, refreshed per call; header fallback if refused
 	let timer: ReturnType<typeof setInterval> | undefined;
 
+	let provider = "anthropic"; // the Anthropic account this session is on (see accounts.ts)
+	const providerOf = (ctx: any) => (ctx.model?.api === "anthropic-messages" ? ctx.model.provider : "anthropic");
+
 	async function token(ctx: any): Promise<string | undefined> {
-		const auth = await ctx.modelRegistry.getProviderAuth("anthropic");
+		const auth = await ctx.modelRegistry.getProviderAuth(provider);
 		return /oauth/i.test(auth?.source ?? "") ? auth?.auth?.apiKey : undefined;
 	}
 
@@ -86,7 +89,7 @@ export default function (pi: ExtensionAPI) {
 			};
 			try {
 				if (useProviderAuth) {
-					pi.registerMcpServer(name, { ...base, headers, auth: { provider: "anthropic" } } as any);
+					pi.registerMcpServer(name, { ...base, headers, auth: { provider } } as any);
 				} else {
 					pi.registerMcpServer(name, { ...base, headers: { ...headers, Authorization: `Bearer ${access}` } } as any);
 				}
@@ -109,6 +112,7 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	pi.on("session_start", async (_event, ctx) => {
+		provider = providerOf(ctx);
 		await sync(ctx);
 		clearInterval(timer);
 		timer = setInterval(() => void sync(ctx), REFRESH_MS);
@@ -120,6 +124,16 @@ export default function (pi: ExtensionAPI) {
 			await sync(ctx);
 			ctx.ui.notify(registered.size ? `claude.ai connectors: ${[...registered].join(", ")}` : "No claude.ai connectors for this login", "info");
 		},
+	});
+
+	// Switching account: drop the old account's connectors and load the new one's
+	pi.on("model_select", async (event: any, ctx: any) => {
+		const next = event.model?.api === "anthropic-messages" ? event.model.provider : provider;
+		if (next === provider) return;
+		provider = next;
+		for (const name of registered) pi.unregisterMcpServer(name);
+		registered.clear();
+		await sync(ctx);
 	});
 
 	pi.on("session_shutdown", async () => clearInterval(timer));
